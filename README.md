@@ -26,11 +26,13 @@ uv venv --python 3.12 "$HOME/.local/share/voicebox-ocr"
 uv pip install --python "$HOME/.local/share/voicebox-ocr/bin/python" rapidocr==3.10.1 onnxruntime==1.23.2 pymupdf==1.26.7
 ```
 
-In Windows PowerShell, replace `bin/python` with `Scripts/python.exe`. Without OCR, the plugin can read embedded PDF text but may miss scanned pages.
+In Windows PowerShell, replace `bin/python` with `Scripts/python.exe`. Without OCR, the plugin can read embedded PDF text but may miss scanned pages. PDF input requires Qt PDF. The standalone Calibre 9.17.0 Linux download lacked `libQt6Pdf.so.6` in testing. CI uses the Nixpkgs build with Qt PDF.
 
 ## Build and test the ZIP
 
-From the repository root, run these commands in a POSIX shell. The tests use temporary books, an offscreen dialog, and a mock speech server. Two tests require the OCR environment.
+Run `python3 integrations/calibre/tests/verify.py` from the repository root to check the shipped ZIP without overwriting it. The verifier compares every entry with a clean build, installs the ZIP into a temporary Calibre configuration and runs the offscreen suite with generated books and a mock speech server. CI installs the OCR environment above and fails on skipped offline tests. The separate live test requires `VOICEBOX_SAMPLE_DIR` and local services. CI does not measure voice quality or run live models.
+
+To rebuild the ZIP after editing the plugin and test it manually, run these commands in a POSIX shell:
 
 ```sh
 cd integrations/calibre

@@ -11,14 +11,15 @@ from pathlib import Path
 PORT = 17493
 
 
-def request(route, payload=None):
+def request(route, payload=None, content_type='application/json'):
     # Direct loopback only. Never send book text through a proxy or redirect.
     conn = HTTPConnection('127.0.0.1', PORT, timeout=1800 if payload else 5)
     try:
         if payload is None:
             conn.request('GET', route)
         else:
-            conn.request('POST', route, json.dumps(payload), {'Content-Type': 'application/json'})
+            body = payload if isinstance(payload, bytes) else json.dumps(payload)
+            conn.request('POST', route, body, {'Content-Type': content_type})
         response = conn.getresponse()
         if response.status != 200:
             raise ValueError(f'Voicebox HTTP {response.status}: {response.read(512).decode(errors="replace")}')
@@ -86,7 +87,39 @@ def escape(value):
     return value
 
 
-def assemble(folder, source, tracks, cover):
+def transcribe(path):
+    boundary = os.urandom(16).hex()
+    body = (f'--{boundary}\r\nContent-Disposition: form-data; name="model"\r\n\r\nwhisper-base\r\n'
+            f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="take.wav"\r\n'
+            'Content-Type: audio/wav\r\n\r\n').encode() + path.read_bytes() + f'\r\n--{boundary}--\r\n'.encode()
+    result = json.loads(request('/v1/audio/transcriptions', body, f'multipart/form-data; boundary={boundary}'))
+    if not isinstance(result, dict) or not isinstance(result.get('text'), str):
+        raise ValueError('Invalid Whisper response')
+    return result['text']
+
+
+def adjust(raw, output, pitch, tempo, pause):
+    filters = (f'aresample=24000,asetrate={round(24000*pitch)},aresample=24000,'
+               f'atempo={tempo/pitch:.6f},apad=pad_len={pause*24}')
+    run(output.parent, tool('ffmpeg'), '-nostdin', '-y', '-v', 'error', '-i', str(raw),
+        '-af', filters, '-ac', '1', '-c:a', 'pcm_s16le', str(output))
+    wav_info(output)
+
+
+def master(folder, tracks):
+    mastered = []
+    for index, (title, paths) in enumerate(tracks):
+        playlist = folder / 'takes.txt'
+        playlist.write_text(''.join(f'file {p.name}\n' for p in paths))
+        output = folder / f'chapter-{index}.wav'
+        run(folder, tool('ffmpeg'), '-nostdin', '-y', '-v', 'error', '-f', 'concat', '-i', playlist.name,
+            '-af', 'loudnorm=I=-19:TP=-2:LRA=9,aresample=24000,alimiter=limit=0.85:level=false:latency=true',
+            '-ac', '1', '-c:a', 'pcm_s16le', output.name)
+        mastered.append((title, [output]))
+    return mastered
+
+
+def assemble(folder, source, tracks, cover, name='audiobook.m4b'):
     files = []
     metadata = [';FFMETADATA1', f'title={escape(source.title)}', f'artist={escape(source.author)}',
                 f'album={escape(source.title)}', 'genre=Audiobook']
@@ -124,4 +157,4 @@ def assemble(folder, source, tracks, cover):
             or any(abs(float(c['start_time']) - start) > 0.01 or c['tags']['title'] != title
                    for c, start, (title, _) in zip(chapters, starts, tracks))):
         raise ValueError('M4B audio or chapter verification failed.')
-    return (folder / 'pending.m4b').replace(folder / 'audiobook.m4b')
+    return (folder / 'pending.m4b').replace(folder / name)
