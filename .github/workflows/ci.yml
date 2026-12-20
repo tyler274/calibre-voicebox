@@ -1,0 +1,40 @@
+name: Calibre CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: calibre-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  plugin:
+    name: Verify shipped ZIP and installed plugin
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Install Calibre and audio tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg libegl1 libopengl0 libxcb-cursor0 python3-venv
+          curl -fsSL --retry 3 https://download.calibre-ebook.com/9.17.0/calibre-9.17.0-x86_64.txz -o "$RUNNER_TEMP/calibre.txz"
+          cd "$RUNNER_TEMP"
+          echo '953e4512a6482848cd803c88b6d942e6afca65dc3b67c7d1353ae048d616de53  calibre.txz' | sha256sum --check
+          mkdir calibre
+          tar -xJf calibre.txz -C calibre
+          echo "$RUNNER_TEMP/calibre" >> "$GITHUB_PATH"
+      - name: Install OCR for scanned PDF tests
+        run: |
+          python3 -m venv "$HOME/.local/share/voicebox-ocr"
+          "$HOME/.local/share/voicebox-ocr/bin/python" -m pip install rapidocr==3.10.1 onnxruntime==1.23.2 pymupdf==1.26.7
+      - name: Compare ZIP contents and run offscreen smoke tests
+        run: python3 integrations/calibre/tests/verify.py

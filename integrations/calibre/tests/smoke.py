@@ -470,8 +470,7 @@ class Smoke(unittest.TestCase):
             self.assertEqual(player.openUrl.call_count, 2)
             dialog.reject()
 
-    @unittest.skipUnless(os.environ.get('VOICEBOX_SAMPLE_DIR'), 'Opt in with VOICEBOX_SAMPLE_DIR')
-    def test_live_direction(self):
+    def live_direction(self):
         import socket
         import sys
         from calibre_plugins.voicebox import director
@@ -525,5 +524,8 @@ class Smoke(unittest.TestCase):
 
 suite = unittest.defaultTestLoader.loadTestsFromTestCase(Smoke)
 if os.environ.get('VOICEBOX_SAMPLE_DIR'):
-    suite = unittest.TestSuite([Smoke('test_live_direction')])
-raise SystemExit(not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful())
+    suite = unittest.TestSuite([Smoke('live_direction')])
+result = unittest.TextTestRunner(verbosity=2).run(suite)
+if os.environ.get('CI') and result.skipped:
+    raise SystemExit('CI requires all offline tests, including OCR.')
+raise SystemExit(not result.wasSuccessful() or not result.testsRun)

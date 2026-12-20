@@ -30,7 +30,9 @@ In Windows PowerShell, replace `bin/python` with `Scripts/python.exe`. Without O
 
 ## Build and test the ZIP
 
-From the repository root, run these commands in a POSIX shell. The tests use temporary books, an offscreen dialog, and a mock speech server. Two tests require the OCR environment.
+Run `python3 integrations/calibre/tests/verify.py` from the repository root to check the shipped ZIP without overwriting it. The verifier compares every entry with a clean build, installs the ZIP into a temporary Calibre configuration and runs the offscreen suite with generated books and a mock speech server. CI installs the OCR environment above and fails on skipped offline tests. The separate live test requires `VOICEBOX_SAMPLE_DIR` and local services. CI does not measure voice quality or run live models.
+
+To rebuild the ZIP after editing the plugin and test it manually, run these commands in a POSIX shell:
 
 ```sh
 cd integrations/calibre
