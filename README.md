@@ -26,7 +26,7 @@ uv venv --python 3.12 "$HOME/.local/share/voicebox-ocr"
 uv pip install --python "$HOME/.local/share/voicebox-ocr/bin/python" rapidocr==3.10.1 onnxruntime==1.23.2 pymupdf==1.26.7
 ```
 
-In Windows PowerShell, replace `bin/python` with `Scripts/python.exe`. Without OCR, the plugin can read embedded PDF text but may miss scanned pages.
+In Windows PowerShell, replace `bin/python` with `Scripts/python.exe`. Without OCR, the plugin can read embedded PDF text but may miss scanned pages. PDF input requires Qt PDF. The standalone Calibre 9.17.0 Linux download lacked `libQt6Pdf.so.6` in testing. CI uses the Nixpkgs build with Qt PDF.
 
 ## Build and test the ZIP
 
