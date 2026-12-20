@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="lacquer" x1="0" y1="0" x2="0.35" y2="1">
+      <stop stop-color="#ff7244"/>
+      <stop offset=".45" stop-color="#f62c32"/>
+      <stop offset="1" stop-color="#97042e"/>
+    </linearGradient>
+    <linearGradient id="gilt" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#fff6bc"/>
+      <stop offset=".55" stop-color="#ffc549"/>
+      <stop offset="1" stop-color="#ef7923"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(5 2) rotate(-8 64 64)" stroke-linejoin="round">
+    <path d="M8 12 Q23 33 48 25 L64 20 80 25 Q105 33 120 12 C118 56 111 101 64 119 C17 101 10 56 8 12Z" fill="url(#gilt)" stroke="#270f24" stroke-width="5"/>
+    <path d="M14 26 Q31 38 54 30 L64 27 74 30 Q97 38 114 26 C109 66 102 96 64 112 C26 96 19 66 14 26Z" fill="url(#lacquer)"/>
+    <path d="M17 30 Q33 40 49 34 L25 47Z M111 30 Q95 40 79 34 L103 47Z" fill="#a90938"/>
+    <path d="M64 9 Q66 26 78 30 Q66 34 64 49 Q62 34 50 30 Q62 26 64 9Z" fill="url(#gilt)" stroke="#300f27" stroke-width="3"/>
+    <path d="M64 23 68 30 64 37 60 30Z" fill="#fffce1"/>
+    <path d="M21 41 Q28 47 36 43 C47 37 55 45 57 60 Q45 49 36 54 Q26 58 21 41Z M107 41 Q100 47 92 43 C81 37 73 45 71 60 Q83 49 92 54 Q102 58 107 41Z" fill="#230e23"/>
+    <path fill="#fff6d1" d="M30 59 Q43 50 52 60 Q40 57 35 66Z M98 59 Q85 50 76 60 Q88 57 93 66Z"/>
+    <path d="M22 58 Q64 83 106 58 Q92 98 64 105 Q36 98 22 58Z" fill="#240d22"/>
+    <path d="M31 67 Q64 84 97 67 Q86 87 64 90 Q42 87 31 67Z" fill="#fffce2"/>
+    <path d="M43 72 48 81 46 73 M85 72 80 81 82 73 M62 75 64 85 66 75" fill="#391023"/>
+    <path d="M51 95 Q64 89 77 95 L64 101Z" fill="#ff4350"/>
+  </g>
+</svg>
