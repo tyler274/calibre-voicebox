@@ -73,7 +73,15 @@ def epub(path):
     title = 'Opening'
 
     def flush():
-        text = '\n\n'.join(line for line in (' '.join(s.split()) for s in ''.join(buf).split('\0')) if line)
+        paragraphs = (' '.join(s.split()) for s in ''.join(buf).split('\0'))
+        text = ''
+        separator = ''
+        for line in filter(None, paragraphs):
+            if re.fullmatch(r'(?:[*#•⁂❦]\s*){3,}|[⁂❦]', line) or line == '\x01':
+                separator = '\n\n\n'
+            else:
+                text += (separator if text else '') + line
+                separator = '\n\n'
         if text:
             chapters.append(Chapter(title, text))
         buf.clear()
@@ -85,6 +93,8 @@ def epub(path):
         tag = QName(node).localname.lower()
         if tag in ('nav', 'script', 'style', 'svg', 'noscript') or 'hidden' in node.attrib:
             return
+        if tag == 'hr' or 'scene-break' in node.get('class', '').split():
+            buf.append('\0\x01\0')
         anchor = node.get('id') or node.get('name')
         label = anchors.get((name, anchor)) if anchor else None
         if label:
