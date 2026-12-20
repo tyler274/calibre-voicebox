@@ -27,7 +27,7 @@ class NarrationPlan:
     overrides: dict = field(default_factory=dict)
     scanned: int = 0
     continuity: str = ''
-    unresolved: list = field(default_factory=list)
+    unresolved: list | None = None  # Only legacy plans stored failed batches.
 
     def save(self, path):
         save(path, asdict(self))
@@ -181,8 +181,20 @@ def ask(task, context, schema, parse):
 def analyze(parts, path, stop, progress):
     plan = NarrationPlan(**json.loads(path.read_text(encoding='utf-8'))) if path.exists() else NarrationPlan()
     groups = list(batches(parts))
+    if plan.unresolved is not None:
+        if plan.unresolved:
+            plan = NarrationPlan(overrides=plan.overrides)
+        elif any(all(plan.cues.get(p.id, {}).get('uncertain') for p in group) for group in groups):
+            # Legacy cue failures looked like ambiguous batches. Only the final continuity was saved.
+            plan.cues.clear()
+            plan.continuity = ''
+        plan.unresolved = None
+        plan.save(path)
     if len(plan.cues) == len(parts):
         return plan
+    # Only checkpoint the successful prefix. Later batches depend on earlier cast and continuity.
+    checkpoint = True
+    unresolved = set()
     owned = False
     try:
         try:
@@ -206,11 +218,15 @@ def analyze(parts, path, stop, progress):
             except (OSError, HTTPException):
                 cast = None
             if cast is None:
-                plan.unresolved.extend(p.id for p in group if p.kind == 'dialogue')
+                if checkpoint:
+                    plan.save(path)
+                checkpoint = False
+                unresolved.update(p.id for p in group if p.kind == 'dialogue')
             else:
                 plan.cast = cast
-            plan.scanned = i+1
-            plan.save(path)
+            if checkpoint:
+                plan.scanned = i+1
+                plan.save(path)
         for i, group in enumerate(groups):
             if stop.is_set():
                 return None
@@ -230,12 +246,15 @@ def analyze(parts, path, stop, progress):
                 result = None
             if result:
                 plan.continuity = result['continuity']
+            else:
+                checkpoint = False
             for j, p in enumerate(group):
                 cue = result['cues'][j] if result else None
-                if not cue or cue['uncertain'] or p.id in plan.unresolved or (p.kind == 'dialogue' and cue['speaker'] == 'narrator'):
+                if not cue or cue['uncertain'] or p.id in unresolved or (p.kind == 'dialogue' and cue['speaker'] == 'narrator'):
                     cue = dict(speaker='narrator', mood='neutral', intensity=0, pace='normal', pause=0, uncertain=True)
                 plan.cues[p.id] = dict(cue, scene=p.scene)
-            plan.save(path)
+            if checkpoint:
+                plan.save(path)
         return plan
     finally:
         if owned:

@@ -365,6 +365,67 @@ class Smoke(unittest.TestCase):
             self.assertEqual(len(plan.cues), 14)
             self.assertTrue(all(c['uncertain'] for c in plan.cues.values()))
 
+    def test_director_recovery(self):
+        job = self.directed_book()
+        parts = list(director.passages(job.chapters))
+        groups = list(director.batches(parts))
+        calls = []
+        def model(route, body=None):
+            if route == '/api/ps':
+                return {'models': [{'name': director.MODEL}]}
+            context = json.loads(body['messages'][1]['content'])
+            if 'excerpt' in context:
+                calls.append('cast')
+                result = dict(characters=[dict(id='Tom', aliases=[], baseline='low')])
+            else:
+                key = context['passages'][0][0]
+                calls.append(key)
+                if key == failure:
+                    raise ConnectionRefusedError
+                cues = [dict(id=k, speaker='Tom' if kind == 'dialogue' else 'narrator', mood='neutral',
+                             intensity=1, pace='normal', pause=0, uncertain=ambiguous or 'Who is there' in text)
+                        for k, kind, text in context['passages']]
+                result = dict(cues=cues, continuity=context['previous'] + key)
+            return {'message': {'content': json.dumps(result)}}
+
+        failure = None
+        ambiguous = False
+        with patch.object(director, 'ollama', model):
+            fresh = job.direct(self.root / 'fresh', Event(), print)
+            self.assertIn('Tom', fresh.cast)
+            self.assertTrue(any(c['speaker'] == 'Tom' for c in fresh.cues.values()))
+            with patch.object(director, 'ollama', side_effect=ConnectionRefusedError):
+                offline = job.direct(self.root, Event(), print)
+            self.assertEqual(set(offline.cues), {p.id for p in parts})
+            self.assertTrue(all(c['uncertain'] and c['speaker'] == 'narrator' for c in offline.cues.values()))
+            self.assertEqual(job.direct(self.root, Event(), print), fresh)
+
+            root = self.root / 'cue-failure'
+            failure = groups[1][0].id
+            partial = job.direct(root, Event(), print)
+            self.assertTrue(partial.cues[failure]['uncertain'])
+            job.update_cast(root, {'Tom': 'other'})
+            failure = None
+            calls.clear()
+            expected = replace(fresh, overrides={'Tom': 'other'})
+            self.assertEqual(job.direct(root, Event(), print), expected)
+            self.assertEqual(calls, [g[0].id for g in groups[1:]])
+
+            for stage in ('cast', 'cues'):
+                with self.subTest(legacy=stage):
+                    path = job.plan_directory(self.root / stage) / 'plan.json'
+                    director.save(path, dict(scanned=len(groups), cast={} if stage == 'cast' else fresh.cast,
+                                             cues=offline.cues, overrides=expected.overrides,
+                                             unresolved=[p.id for p in parts if p.kind == 'dialogue'] if stage == 'cast' else []))
+                    self.assertEqual(job.direct(self.root / stage, Event(), print), expected)
+
+            ambiguous = True
+            root = self.root / 'ambiguous'
+            neutral = job.direct(root, Event(), print)
+            self.assertTrue(all(c['uncertain'] for c in neutral.cues.values()))
+            with patch.object(director, 'ollama', side_effect=AssertionError('reanalysis')):
+                self.assertEqual(job.direct(root, Event(), print), neutral)
+
     def test_reject_unsafe_cues(self):
         job = self.directed_book()
         group = list(director.passages(job.chapters))[:2]
