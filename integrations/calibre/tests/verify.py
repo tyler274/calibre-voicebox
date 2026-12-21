@@ -44,6 +44,12 @@ with TemporaryDirectory() as tmp:
     env.update(QT_MEDIA_BACKEND='ffmpeg', PULSE_SERVER=f'unix:{tmp}/no-pulse',
                PIPEWIRE_REMOTE=f'{tmp}/no-pipewire')
     env.pop('VOICEBOX_SAMPLE_DIR', None)
+    probe = subprocess.run(
+        ['calibre-debug', '-c',
+         'from PyQt6.QtMultimedia import QMediaPlayer; raise SystemExit(0 if QMediaPlayer().isAvailable() else 1)'],
+        cwd=tmp, env=env, timeout=30)
+    if probe.returncode:
+        sys.exit('Qt Multimedia playback is unavailable. Point QT_PLUGIN_PATH at the Qt multimedia plugins.')
     subprocess.run(['calibre-customize', '-a', plugin], cwd=tmp, env=env, check=True, timeout=90)
     installed = config / 'plugins' / plugin.name
     if installed.read_bytes() != plugin.read_bytes():
