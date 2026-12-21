@@ -65,8 +65,10 @@ def make_pdf(path, pages):
     for i, lines in enumerate(pages):
         if i:
             writer.newPage()
+        if lines is None:
+            continue  # Confirmed blank; [] instead draws an unreadable mark.
         if not lines:
-            painter.fillRect(10, 10, 100, 100, 1)
+            painter.fillRect(10, 10, 100, 100, Qt.GlobalColor.black)
         for j, text in enumerate(lines):
             painter.drawText(30, 40 + j * 40, text)
     painter.end()
@@ -140,10 +142,16 @@ class Smoke(unittest.TestCase):
     def test_pdf(self):
         path = self.root / 'text.pdf'
         make_pdf(path, [['Header', 'Chapter One', 'wrap-', 'ped line.', 'Footer', '1'], [],
-                        ['Header', 'Chapter Two', 'Another page.', 'Footer', '3']])
-        _, chapters, missing, _ = book.prepare(self.db, self.add(path))
+                        None, ['Header', 'Chapter Two', 'Another page.', 'Footer', '4']])
+        notices = []
+        _, chapters, missing, _ = book.prepare(self.db, self.add(path), notices=notices)
         self.assertEqual(missing, [2])
-        self.assertEqual([c.text for c in chapters], ['Chapter One wrapped line.', 'Chapter Two Another page.'])
+        self.assertEqual([c.text for c in chapters], [
+            'Chapter One wrapped line.\n\nWarning. The content on page 2 could not be read.',
+            'Chapter Two Another page.'])
+        gaps = [b for c in chapters for b in c.blocks if b.kind == 'warning']
+        self.assertEqual([(b.id, b.location) for b in gaps], [('pdf:2:gap', 'page 2')])
+        self.assertIn(f'page 2: {gaps[0].warning}', notices)
         make_pdf(path, [[]])
         with self.assertRaisesRegex(ValueError, 'OCR'):
             book.prepare(self.db, self.add(path))
@@ -204,7 +212,11 @@ class Smoke(unittest.TestCase):
         make_epub(path)
         book_id = self.add(path)
         source, chapters, missing, _ = book.prepare(self.db, book_id)
-        self.assertEqual(chapters, [Chapter('First', 'Alpha one.'), Chapter('Next', 'Beta two.\n\nGamma three.')])
+        self.assertEqual([(c.title, c.text) for c in chapters],
+                         [('First', 'Alpha one.'), ('Next', 'Beta two.\n\nGamma three.')])
+        self.assertEqual([[b.text for b in c.blocks] for c in chapters],
+                         [['Alpha', 'one', '.'], ['Beta two.', 'Gamma three.']])
+        self.assertTrue(chapters[0].blocks[1].emphasis)
         self.assertFalse(missing)
         cover = self.root / 'cover.jpg'
         img = QImage(100, 150, QImage.Format.Format_RGB32)
