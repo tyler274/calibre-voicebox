@@ -427,6 +427,7 @@ def reader_dialog(parent, title, timelines, progress, handoff, fraction, lookup=
                 self.lookup = button('&Look up selection', self.define)
                 self.lookup.setEnabled(False)
                 self.text.copyAvailable.connect(self.selection_changed)
+            self.closing = False
             self.studio = None
             self.perform = button('Perform in &Studio', self.toggle_studio)
             self.pairing = QLabel()
@@ -512,6 +513,8 @@ def reader_dialog(parent, title, timelines, progress, handoff, fraction, lookup=
             self.slider.blockSignals(False)
 
         def loaded(self, status):
+            if self.closing:
+                return
             if status == QMediaPlayer.MediaStatus.LoadedMedia and not self.ready:
                 self.ready = True
                 self.play.setEnabled(True)
@@ -595,6 +598,13 @@ def reader_dialog(parent, title, timelines, progress, handoff, fraction, lookup=
                     self.status.setText(f'Could not save position: {exc}')
 
         def done(self, result):
+            # stop() can synchronously report LoadedMedia. Ignore that so close
+            # does not re-enter seek/display while the dialog is tearing down.
+            self.closing = True
+            try:
+                self.player.mediaStatusChanged.disconnect(self.loaded)
+            except (TypeError, RuntimeError):
+                pass
             self.stop_studio()
             self.save()
             self.ready = False
