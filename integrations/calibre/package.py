@@ -6,9 +6,9 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 root = Path(__file__).resolve().parent
 members = (
     '__init__.py', 'action.py', 'audio.py', 'book.py', 'delivery.py', 'director.py',
-    'document.py', 'fictionary.py', 'fictionary_ui.py', 'follow.py', 'job.py', 'math_speech.py',
-    'navigation.py', 'ocr_worker.py', 'performance.py', 'queue_store.py', 'queue_ui.py',
-    'readalong.py', 'study.py', 'aha.png',
+    'document.py', 'elyos_bridge.py', 'fictionary.py', 'fictionary_ui.py', 'follow.py',
+    'job.py', 'math_speech.py', 'navigation.py', 'ocr_worker.py', 'performance.py',
+    'queue_store.py', 'queue_ui.py', 'readalong.py', 'study.py', 'aha.png',
 )
 
 
