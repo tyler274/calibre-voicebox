@@ -1,0 +1,14 @@
+{
+  "source": "https://github.com/tyler274/agent-skills",
+  "revision": "ca13a78f52780c216e53430033a52ecfbd2ffad1",
+  "profiles": [
+    "core",
+    "book-narration"
+  ],
+  "sha256": {
+    ".agents/skills/elysian-book-narration/SKILL.md": "08509f5f0475a96e1badca105ea241d41d816f1274937af50254cdfbc46c03e5",
+    ".agents/skills/linear-delivery/SKILL.md": "fd8b9256bd938eaff7724fcb97295aa09f6e154a094a2c3eb26b447da938fcc9",
+    ".agents/skills/linear-prompt-spec/SKILL.md": "4399b0155d7415f1b476bcc24842202d4760c1561bb6d51dd6672ba5719f41df",
+    ".agents/skills/pr-with-evidence/SKILL.md": "2d32073c711000e7d6fb485cc6f685bd44db01fac9c76ef7bd3409fc769d49a5"
+  }
+}

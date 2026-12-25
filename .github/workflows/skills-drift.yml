@@ -1,0 +1,65 @@
+name: Skills Drift
+
+on:
+  pull_request:
+    paths:
+      - ".agents/**"
+      - ".github/workflows/skills-drift.yml"
+  push:
+    branches: [main]
+    paths:
+      - ".agents/**"
+      - ".github/workflows/skills-drift.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: skills-drift-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Check agent-skills lockfile drift
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          path: consumer
+          persist-credentials: false
+          submodules: false
+
+      - name: Read pinned revision from lockfile
+        id: lock
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          import re
+
+          lock = json.loads(Path("consumer/.agents/agent-skills.lock").read_text(encoding="utf-8"))
+          source = lock.get("source")
+          revision = lock.get("revision")
+          if source != "https://github.com/tyler274/agent-skills":
+              raise SystemExit(f"Unexpected lockfile source: {source!r}")
+          if not isinstance(revision, str) or not re.fullmatch(r"[0-9a-f]{40}", revision):
+              raise SystemExit(f"Invalid lockfile revision: {revision!r}")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"revision={revision}\n")
+          PY
+
+      - name: Checkout pinned agent-skills
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: tyler274/agent-skills
+          ref: ${{ steps.lock.outputs.revision }}
+          path: agent-skills
+          persist-credentials: false
+          submodules: false
+
+      - name: Verify synced skills match lockfile
+        run: python3 agent-skills/sync.py --check consumer
